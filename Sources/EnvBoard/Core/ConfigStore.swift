@@ -85,18 +85,50 @@ final class ConfigStore {
             let mtime = attrs[.modificationDate] as? Date
             let size = (attrs[.size] as? NSNumber)?.int64Value ?? Int64(data.count)
 
-            let doc = ZshrcParser.parse(
+            var doc = ZshrcParser.parse(
                 path: target,
                 text: text,
                 modificationDate: mtime,
                 fileSize: size
             )
+
+            // In-memory repair of over-escaped `$VAR` (e.g. `\$PATH`) so the UI and
+            // next save restore expandable shell references. Disk is untouched until save.
+            let repaired = ShellEscapeRepair.repairLines(doc.lines)
+            var pendingRepairSave = false
+            if repaired.fixedCount > 0 {
+                let fixedText = ZshrcWriter.joinLines(repaired.lines)
+                doc = ZshrcParser.parse(
+                    path: target,
+                    text: fixedText,
+                    modificationDate: mtime,
+                    fileSize: Int64(fixedText.utf8.count)
+                )
+                // Keep loadedRawText as the *disk* content so external-mod checks stay valid;
+                // mark dirty so the user (or smoke path) can persist the repair.
+                pendingRepairSave = true
+            }
+
             document = doc
-            workingEntries = doc.envEntries
-            loadedRawText = doc.rawText
+            // Repair entry values too (parse may still surface `\$` if line repair missed edge cases)
+            workingEntries = doc.envEntries.map { e in
+                var copy = e
+                if ShellEscapeRepair.valueLooksOverEscaped(copy.value) {
+                    copy.value = ShellEscapeRepair.repairValue(copy.value)
+                }
+                return copy
+            }
+            loadedRawText = text
+                .replacingOccurrences(of: "\r\n", with: "\n")
+                .replacingOccurrences(of: "\r", with: "\n")
             loadedModificationDate = mtime
-            hasUnsavedChanges = false
-            statusMessage = "已加载 \(doc.envEntries.count) 个环境变量条目"
+            hasUnsavedChanges = pendingRepairSave
+            if pendingRepairSave {
+                statusMessage =
+                    "已加载 \(doc.envEntries.count) 个条目；已自动修复 \(repaired.fixedCount) 处 \\$ 转义，请保存写回磁盘"
+            } else {
+                statusMessage = "已加载 \(doc.envEntries.count) 个环境变量条目"
+            }
             refreshBackups()
         } catch {
             lastError = error.localizedDescription

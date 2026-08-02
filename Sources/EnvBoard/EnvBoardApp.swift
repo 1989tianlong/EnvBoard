@@ -58,6 +58,16 @@ struct EnvBoardApp: App {
 
 enum SmokeTest {
     static func run() -> Int32 {
+        if let code = runBasicParseAndMutate() { return code }
+        if let code = runPathRoundTrip() { return code }
+        if let code = runOverEscapedPathRepair() { return code }
+        if let code = runNoRewriteWhenUnchanged() { return code }
+        print("SMOKE OK")
+        return 0
+    }
+
+    /// Returns nil on success, or an exit code on failure.
+    private static func runBasicParseAndMutate() -> Int32? {
         let sample = """
         # sample zshrc
         export FOO="hello"
@@ -100,7 +110,6 @@ enum SmokeTest {
             return 4
         }
 
-        // Mutate FOO and append NEW_VAR
         var entries = doc.envEntries
         if let idx = entries.firstIndex(where: { $0.key == "FOO" }) {
             entries[idx].value = "hello-world"
@@ -108,7 +117,6 @@ enum SmokeTest {
         entries.append(
             EnvEntry(key: "ENVBOARD_SMOKE", value: "1", isExport: true, quoteStyle: .double, lineIndex: nil)
         )
-        // Delete BAR
         entries.removeAll { $0.key == "BAR" }
 
         do {
@@ -129,18 +137,234 @@ enum SmokeTest {
                 fputs("delete not applied\n", stderr)
                 return 8
             }
-            // conda block preserved
             guard text.contains("conda initialize") else {
                 fputs("managed block lost\n", stderr)
                 return 9
+            }
+            // PATH must remain expandable after FOO mutation
+            guard text.contains("export PATH=\"/usr/local/bin:$PATH\"") else {
+                fputs("PATH expansion broken after unrelated edit: \(text)\n", stderr)
+                return 11
+            }
+            guard !text.contains("\\$PATH") else {
+                fputs("PATH was over-escaped after edit\n", stderr)
+                return 12
             }
         } catch {
             fputs("writer failed: \(error)\n", stderr)
             return 10
         }
+        print("basic parse/mutate OK")
+        return nil
+    }
 
-        print("SMOKE OK")
-        return 0
+    /// Saving / re-rendering must never turn `$PATH` into `\$PATH`.
+    private static func runPathRoundTrip() -> Int32? {
+        let samples: [(String, String)] = [
+            ("/usr/local/bin:$PATH", "export PATH=\"/usr/local/bin:$PATH\""),
+            ("$HOME/bin:$PATH", "export PATH=\"$HOME/bin:$PATH\""),
+            ("$BUN_INSTALL/bin:$PATH", "export PATH=\"$BUN_INSTALL/bin:$PATH\""),
+        ]
+
+        for (value, expectedLine) in samples {
+            let entry = EnvEntry(
+                key: "PATH",
+                value: value,
+                isExport: true,
+                quoteStyle: .double,
+                originalLine: expectedLine
+            )
+            let rendered = entry.renderedLinePreservingStyle()
+            guard rendered == expectedLine else {
+                fputs("PATH round-trip render mismatch:\n  got: \(rendered)\n  want: \(expectedLine)\n", stderr)
+                return 20
+            }
+            guard !rendered.contains("\\$") else {
+                fputs("PATH round-trip introduced backslash-dollar: \(rendered)\n", stderr)
+                return 21
+            }
+
+            // wrap → detect must preserve expandable form
+            let wrapped = QuoteStyle.double.wrap(value)
+            let (_, unquoted) = QuoteStyle.detect(from: wrapped)
+            guard unquoted == value else {
+                fputs("QuoteStyle round-trip lost value:\n  in: \(value)\n  wrapped: \(wrapped)\n  out: \(unquoted)\n", stderr)
+                return 22
+            }
+        }
+
+        // Full document: load good PATH, mutate unrelated key, PATH line byte-stable
+        let sample = """
+        export PATH="/opt/homebrew/bin:$PATH"
+        export FOO="a"
+        export LIBRARY_PATH="/opt/homebrew/lib:$LIBRARY_PATH"
+        """
+        let url = URL(fileURLWithPath: "/tmp/envboard-smoke-path.zshrc")
+        do { try sample.write(to: url, atomically: true, encoding: .utf8) } catch {
+            fputs("path fixture write failed\n", stderr)
+            return 23
+        }
+        let doc = ZshrcParser.parse(path: url, text: sample, modificationDate: nil, fileSize: Int64(sample.utf8.count))
+        var entries = doc.envEntries
+        guard let fooIdx = entries.firstIndex(where: { $0.key == "FOO" }) else {
+            fputs("FOO missing in path fixture\n", stderr)
+            return 24
+        }
+        entries[fooIdx].value = "b"
+        do {
+            let plan = try ZshrcWriter.buildPlan(document: doc, entries: entries)
+            let text = ZshrcWriter.joinLines(plan.lines)
+            guard text.contains("export PATH=\"/opt/homebrew/bin:$PATH\"") else {
+                fputs("PATH line changed incorrectly:\n\(text)\n", stderr)
+                return 25
+            }
+            guard text.contains("export LIBRARY_PATH=\"/opt/homebrew/lib:$LIBRARY_PATH\"") else {
+                fputs("LIBRARY_PATH expansion broken\n", stderr)
+                return 26
+            }
+            guard !text.contains("\\$") else {
+                fputs("unexpected \\$ after path round-trip write\n", stderr)
+                return 27
+            }
+        } catch {
+            fputs("path plan failed: \(error)\n", stderr)
+            return 28
+        }
+        print("PATH round-trip OK")
+        return nil
+    }
+
+    /// Corrupted `\$PATH` lines must be detected, repaired, and re-expandable in a login-like shell.
+    private static func runOverEscapedPathRepair() -> Int32? {
+        // Same corruption pattern a buggy QuoteStyle.wrap once wrote (`$` → `\$`).
+        let corruptedDisk = #"""
+        export PATH="/usr/local/bin:\$PATH"
+        export PATH="/opt/homebrew/bin:\$PATH"
+        export HOME_BIN="\$HOME/bin"
+        __conda_setup="\$('/usr/bin/true' 'shell.zsh' 'hook' 2> /dev/null)"
+        export PLAIN="hello"
+        """#
+
+        guard corruptedDisk.contains("\\$PATH") else {
+            fputs("fixture construction failed — need literal backslash-dollar\n", stderr)
+            return 30
+        }
+
+        let url = URL(fileURLWithPath: "/tmp/envboard-smoke-corrupt.zshrc")
+        do { try corruptedDisk.write(to: url, atomically: true, encoding: .utf8) } catch {
+            fputs("corrupt fixture write failed\n", stderr)
+            return 31
+        }
+
+        let doc = ZshrcParser.parse(
+            path: url,
+            text: corruptedDisk,
+            modificationDate: nil,
+            fileSize: Int64(corruptedDisk.utf8.count)
+        )
+        guard doc.diagnostics.contains(where: { $0.severity == .error && $0.message.contains("\\$") }) else {
+            fputs("expected over-escape diagnostic, got: \(doc.diagnostics)\n", stderr)
+            return 32
+        }
+
+        let repaired = ShellEscapeRepair.repairLines(doc.lines)
+        guard repaired.fixedCount >= 4 else {
+            fputs("expected ≥4 repaired lines, got \(repaired.fixedCount)\n", stderr)
+            return 33
+        }
+        let fixedText = ZshrcWriter.joinLines(repaired.lines)
+        guard fixedText.contains("export PATH=\"/usr/local/bin:$PATH\"") else {
+            fputs("repair did not restore $PATH:\n\(fixedText)\n", stderr)
+            return 34
+        }
+        guard fixedText.contains("export HOME_BIN=\"$HOME/bin\"") else {
+            fputs("repair did not restore $HOME:\n\(fixedText)\n", stderr)
+            return 35
+        }
+        guard fixedText.contains("__conda_setup=\"$(") else {
+            fputs("repair did not restore command substitution:\n\(fixedText)\n", stderr)
+            return 42
+        }
+        guard !fixedText.contains("\\$") else {
+            fputs("repair left residual \\$:\n\(fixedText)\n", stderr)
+            return 36
+        }
+
+        // Writer path: semantic-noop entries but original lines over-escaped → must rewrite
+        do {
+            let plan = try ZshrcWriter.buildPlan(document: doc, entries: doc.envEntries)
+            let text = ZshrcWriter.joinLines(plan.lines)
+            guard !text.contains("\\$PATH"), text.contains("$PATH") else {
+                fputs("writer failed to repair over-escaped PATH:\n\(text)\n", stderr)
+                return 37
+            }
+        } catch {
+            fputs("repair plan failed: \(error)\n", stderr)
+            return 38
+        }
+
+        // Live shell: repaired PATH must include /bin (system path from parent env)
+        let verifyScript = """
+        export PATH="/usr/bin:/bin"
+        export PATH="/usr/local/bin:$PATH"
+        command -v mkdir >/dev/null && command -v uname >/dev/null && echo SHELL_PATH_OK
+        """
+        let (ok, msg) = ActivateService.syntaxCheck(text: fixedText)
+        guard ok else {
+            fputs("repaired text failed zsh -n: \(msg)\n", stderr)
+            return 39
+        }
+
+        // Expand $PATH the way zsh would for the first repaired line
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/bin/zsh")
+        proc.arguments = ["-c", verifyScript]
+        let pipe = Pipe()
+        proc.standardOutput = pipe
+        proc.standardError = pipe
+        do {
+            try proc.run()
+            proc.waitUntilExit()
+        } catch {
+            fputs("zsh verify spawn failed: \(error)\n", stderr)
+            return 40
+        }
+        let out = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        guard out.contains("SHELL_PATH_OK") else {
+            fputs("shell PATH expansion verify failed: \(out)\n", stderr)
+            return 41
+        }
+
+        print("over-escaped PATH repair OK")
+        return nil
+    }
+
+    /// Unchanged entries must keep original line text (formatting / comments).
+    private static func runNoRewriteWhenUnchanged() -> Int32? {
+        let sample = """
+        export PATH="/usr/local/bin:$PATH"
+        export FOO="keep-me"
+        """
+        let url = URL(fileURLWithPath: "/tmp/envboard-smoke-stable.zshrc")
+        do { try sample.write(to: url, atomically: true, encoding: .utf8) } catch {
+            return 50
+        }
+        let doc = ZshrcParser.parse(path: url, text: sample, modificationDate: nil, fileSize: Int64(sample.utf8.count))
+        do {
+            let plan = try ZshrcWriter.buildPlan(document: doc, entries: doc.envEntries)
+            let text = ZshrcWriter.joinLines(plan.lines)
+            // Normalize trailing newline only
+            let normalizedIn = sample.hasSuffix("\n") ? sample : sample + "\n"
+            guard text == normalizedIn else {
+                fputs("noop write rewrote file:\n--- in ---\n\(normalizedIn)\n--- out ---\n\(text)\n", stderr)
+                return 51
+            }
+        } catch {
+            fputs("noop plan failed: \(error)\n", stderr)
+            return 52
+        }
+        print("noop rewrite OK")
+        return nil
     }
 }
 

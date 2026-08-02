@@ -7,6 +7,13 @@ enum QuoteStyle: String, Equatable, Sendable {
     case single
     case double
 
+    /// Wrap a shell value for writing back into `.zshrc`.
+    ///
+    /// **Critical:** For double quotes we intentionally do **not** escape `$` or `` ` ``.
+    /// `.zshrc` is executed by the shell; common patterns like
+    /// `export PATH="/usr/local/bin:$PATH"` must keep `$PATH` expandable.
+    /// Escaping `$` → `\$` turns the reference into a literal and can wipe system PATH
+    /// (`/bin`, `/usr/bin`, …). Prefer single quotes when a literal `$` is required.
     func wrap(_ value: String) -> String {
         switch self {
         case .none:
@@ -15,11 +22,12 @@ enum QuoteStyle: String, Equatable, Sendable {
             let escaped = value.replacingOccurrences(of: "'", with: "'\\''")
             return "'\(escaped)'"
         case .double:
+            // Only escape backslash and double-quote so the string stays valid syntax.
+            // Leave `$` and backticks alone so shell expansion / command substitution
+            // matches what users already wrote in their config.
             let escaped = value
                 .replacingOccurrences(of: "\\", with: "\\\\")
                 .replacingOccurrences(of: "\"", with: "\\\"")
-                .replacingOccurrences(of: "$", with: "\\$")
-                .replacingOccurrences(of: "`", with: "\\`")
             return "\"\(escaped)\""
         }
     }
@@ -34,15 +42,107 @@ enum QuoteStyle: String, Equatable, Sendable {
             return (.single, inner.replacingOccurrences(of: "'\\''", with: "'"))
         }
         if trimmed.hasPrefix("\""), trimmed.hasSuffix("\"") {
-            var inner = String(trimmed.dropFirst().dropLast())
-            inner = inner
-                .replacingOccurrences(of: "\\\"", with: "\"")
-                .replacingOccurrences(of: "\\\\", with: "\\")
-                .replacingOccurrences(of: "\\$", with: "$")
-                .replacingOccurrences(of: "\\`", with: "`")
-            return (.double, inner)
+            let inner = String(trimmed.dropFirst().dropLast())
+            // Decode only quote/backslash escapes that we re-emit on wrap.
+            // Keep `\$` / `` \` `` as written so intentional shell escapes survive a
+            // round-trip; `ShellEscapeRepair` separately fixes *over-escaped*
+            // `$VAR` patterns that break PATH.
+            return (.double, unescapeDoubleQuotedInner(inner))
         }
         return (.none, trimmed)
+    }
+
+    /// Unescape `\\` and `\"` inside double quotes (left-to-right, one pass).
+    static func unescapeDoubleQuotedInner(_ inner: String) -> String {
+        var out = ""
+        out.reserveCapacity(inner.count)
+        var i = inner.startIndex
+        while i < inner.endIndex {
+            let ch = inner[i]
+            let next = inner.index(after: i)
+            if ch == "\\", next < inner.endIndex {
+                let n = inner[next]
+                if n == "\\" || n == "\"" {
+                    out.append(n)
+                    i = inner.index(after: next)
+                    continue
+                }
+            }
+            out.append(ch)
+            i = next
+        }
+        return out
+    }
+}
+
+// MARK: - Over-escaped shell variables (PATH killer)
+
+/// Detects and repairs mistaken `\$…` escapes that break shell expansion.
+///
+/// EnvBoard ≤0.1.0 wrote double-quoted values with **every** `$` escaped
+/// (`export PATH="…:\$PATH"`, conda's `\$(…)`). That prevents expansion and can
+/// drop `/bin` / `/usr/bin` from the live shell PATH.
+enum ShellEscapeRepair {
+    /// Matches a backslash that incorrectly shields:
+    /// - `$NAME` / `${NAME}` parameter expansion
+    /// - `$(…)` command substitution
+    /// Replacement removes only the backslash (keeps the `$…` form).
+    private static let overEscapedDollar = try! NSRegularExpression(
+        pattern: #"\\(?=\$(?:\{[A-Za-z_][A-Za-z0-9_]*\}|[A-Za-z_][A-Za-z0-9_]*|\())"#,
+        options: []
+    )
+
+    /// True if the line looks like a double-quoted assignment containing bad `\$…`.
+    static func lineLooksOverEscaped(_ line: String) -> Bool {
+        guard line.contains("\\$") else { return false }
+        // Prefer lines that use double quotes (typical export form).
+        guard line.contains("\"") else { return false }
+        let ns = line as NSString
+        return overEscapedDollar.firstMatch(
+            in: line,
+            options: [],
+            range: NSRange(location: 0, length: ns.length)
+        ) != nil
+    }
+
+    /// Strip over-escaping: `\$PATH` → `$PATH`, `\${x}` → `${x}`, `\$(…)` → `$(…)`.
+    static func repairLine(_ line: String) -> String {
+        guard line.contains("\\$") else { return line }
+        let ns = line as NSString
+        let full = NSRange(location: 0, length: ns.length)
+        let mutable = NSMutableString(string: line)
+        let matches = overEscapedDollar.matches(in: line, options: [], range: full)
+        for match in matches.reversed() {
+            mutable.replaceCharacters(in: match.range, with: "")
+        }
+        return mutable as String
+    }
+
+    /// Repair all over-escaped lines in a document; returns new lines + count fixed.
+    static func repairLines(_ lines: [String]) -> (lines: [String], fixedCount: Int) {
+        var out = lines
+        var fixed = 0
+        for i in out.indices {
+            let repaired = repairLine(out[i])
+            if repaired != out[i] {
+                out[i] = repaired
+                fixed += 1
+            }
+        }
+        return (out, fixed)
+    }
+
+    static func valueLooksOverEscaped(_ value: String) -> Bool {
+        let ns = value as NSString
+        return overEscapedDollar.firstMatch(
+            in: value,
+            options: [],
+            range: NSRange(location: 0, length: ns.length)
+        ) != nil
+    }
+
+    static func repairValue(_ value: String) -> String {
+        repairLine(value)
     }
 }
 

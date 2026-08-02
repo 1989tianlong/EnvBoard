@@ -40,29 +40,34 @@ enum ZshrcWriter {
         // 1) Build set of line indices to delete
         let deleteSet = Set(removed.compactMap(\.lineIndex))
 
-        // 2) For modified existing entries, replace line text at original index
+        // 2) For modified existing entries, replace line text at original index.
+        // Only rewrite when semantic fields change (or the on-disk line is known-bad
+        // over-escaped `$VAR`). Do **not** rewrite solely because a re-render would
+        // normalize quotes — that previously mass-rewrote every PATH line and,
+        // combined with `$` escaping, corrupted the shell.
         var replacements: [Int: String] = [:]
         for entry in workingEntries {
             guard let idx = entry.lineIndex else { continue }
             if deleteSet.contains(idx) { continue }
-            let newLine = entry.renderedLinePreservingStyle()
-            if let original = originalByLine[idx], original.originalLine != newLine || original != entry {
-                replacements[idx] = newLine
-            } else if let origLine = originalByLine[idx]?.originalLine, origLine != newLine {
-                replacements[idx] = newLine
-            } else {
-                // Even if model equal-ish, ensure comment/value changes applied
-                if let orig = originalByLine[idx] {
-                    let changed =
-                        orig.key != entry.key
-                        || orig.value != entry.value
-                        || orig.isCommented != entry.isCommented
-                        || orig.isExport != entry.isExport
-                        || orig.quoteStyle != entry.quoteStyle
-                    if changed {
-                        replacements[idx] = newLine
-                    }
+            guard let orig = originalByLine[idx] else { continue }
+
+            let semanticChanged =
+                orig.key != entry.key
+                || orig.value != entry.value
+                || orig.isCommented != entry.isCommented
+                || orig.isExport != entry.isExport
+                || orig.quoteStyle != entry.quoteStyle
+                || orig.indent != entry.indent
+
+            let needsEscapeRepair = ShellEscapeRepair.lineLooksOverEscaped(orig.originalLine)
+                || ShellEscapeRepair.valueLooksOverEscaped(entry.value)
+
+            if semanticChanged || needsEscapeRepair {
+                var toWrite = entry
+                if needsEscapeRepair {
+                    toWrite.value = ShellEscapeRepair.repairValue(toWrite.value)
                 }
+                replacements[idx] = toWrite.renderedLinePreservingStyle()
             }
         }
 

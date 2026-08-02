@@ -67,6 +67,18 @@ enum ZshrcParser {
             )
         }
 
+        let overEscaped = lines.indices.filter { ShellEscapeRepair.lineLooksOverEscaped(lines[$0]) }
+        if !overEscaped.isEmpty {
+            diagnostics.append(
+                DocumentDiagnostic(
+                    severity: .error,
+                    message:
+                        "检测到 \(overEscaped.count) 行错误的 \\$ 转义（例如 \\$PATH）。"
+                        + "这会阻止变量展开并可能清空系统 PATH。保存时将自动修复。"
+                )
+            )
+        }
+
         return ZshrcDocument(
             path: path,
             rawText: normalized,

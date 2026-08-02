@@ -64,6 +64,8 @@ Change a variable, save with automatic backup and syntax check, then apply it in
 - **Add / edit / delete / comment-disable** environment variables
 - **Sensitive value masking** (API keys, tokens, etc.)
 - **Surgical write-back** — only touch changed lines; keep the rest of the file intact
+- **Safe `$` handling** — preserves expandable `$PATH` / `$HOME` / `$(…)` in double quotes (does not write `\$PATH`)
+- **Auto-repair** of previously over-escaped `\$VAR` lines on load (save to persist)
 - **Auto backup** before save → `~/.envboard/backups/`
 - **Atomic write** + `zsh -n` syntax check
 - **Save & apply**: sample verification after source, copy `source` command, open a new Terminal
