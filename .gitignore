@@ -1,0 +1,27 @@
+# SwiftPM
+.build/
+.swiftpm/
+Package.resolved
+
+# Xcode / macOS
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+*.dSYM/
+.DS_Store
+
+# App packaging intermediates
+*.app/
+Resources/AppIcon.iconset/
+
+# Local-only
+*.tmp
+.env
+.env.*
+
+# Editor
+.idea/
+.vscode/
+*.swp
+*~
