@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; }
+  body {
+    font-family: "SF Pro Display", "PingFang SC", sans-serif;
+    background: radial-gradient(ellipse at 50% 20%, #1e293b, #020617 70%);
+    color: white; display: flex; flex-direction: column; justify-content: center; align-items: center;
+    text-align: center; padding: 80px;
+  }
+  .pill { background: rgba(244,63,94,0.2); color: #fb7185; border: 1px solid rgba(251,113,133,0.4);
+    padding: 14px 24px; border-radius: 999px; font-size: 28px; font-weight: 800; margin-bottom: 48px; }
+  h1 { font-size: 84px; font-weight: 900; line-height: 1.15; }
+  h1 span { color: #5eead4; }
+  p { margin-top: 36px; font-size: 36px; color: #cbd5e1; line-height: 1.5; max-width: 900px; }
+  .code {
+    margin-top: 64px; background: #0f172a; border: 1px solid #334155; border-radius: 20px;
+    padding: 28px 36px; font-family: ui-monospace, Menlo, monospace; font-size: 28px; color: #94a3b8;
+    text-align: left; width: 100%; max-width: 880px;
+  }
+  .code .bad { color: #fb7185; }
+</style>
+</head>
+<body>
+  <div class="pill">痛点共鸣</div>
+  <h1>还在手改<br/><span>.zshrc</span>？</h1>
+  <p>PATH 写了十遍、密钥和配置搅在一起、改坏了没法回滚……</p>
+  <div class="code">
+    <div class="bad">export PATH=...  # 第 1 次</div>
+    <div class="bad">export PATH=...  # 又写一遍</div>
+    <div class="bad">export API_KEY="sk-****"  # 裸奔</div>
+  </div>
+</body>
+</html>

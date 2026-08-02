@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; }
+  body {
+    font-family: "PingFang SC", "SF Pro Display", sans-serif;
+    background: linear-gradient(165deg, #042f2e 0%, #0f172a 50%, #020617 100%);
+    color: #fff;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    text-align: center; padding: 80px 64px;
+  }
+  .logo {
+    width: 160px; height: 160px; border-radius: 36px; margin-bottom: 40px;
+    box-shadow: 0 20px 60px rgba(45,212,191,0.35);
+  }
+  .name { font-size: 72px; font-weight: 900; color: #5eead4; letter-spacing: -0.02em; }
+  .sub { margin-top: 16px; font-size: 36px; color: #94a3b8; font-weight: 600; }
+  .grid { margin-top: 72px; display: grid; gap: 24px; width: 100%; max-width: 900px; }
+  .card {
+    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 24px; padding: 32px 28px; font-size: 40px; font-weight: 700;
+    text-align: left;
+  }
+  .card b { color: #5eead4; margin-right: 12px; }
+</style>
+</head>
+<body>
+  <img class="logo" src="../../screenshots/icon.png" alt="EnvBoard" />
+  <div class="name">EnvBoard</div>
+  <div class="sub">macOS 原生 · 开源免费</div>
+  <div class="grid">
+    <div class="card"><b>①</b> 表格管理环境变量</div>
+    <div class="card"><b>②</b> 密钥脱敏 · 自动备份</div>
+    <div class="card"><b>③</b> 语法检查 · 保存生效</div>
+    <div class="card"><b>④</b> 一键回滚 · 本地离线</div>
+  </div>
+</body>
+</html>

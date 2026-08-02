@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1350px; overflow: hidden; }
+  body {
+    font-family: "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+    background: linear-gradient(165deg, #0f172a 0%, #0b1b2b 50%, #042f2e 100%);
+    color: #f8fafc;
+  }
+  .wrap { padding: 64px 56px; height: 100%; display: flex; flex-direction: column; }
+  .top { display: flex; justify-content: space-between; align-items: center; }
+  .top .tag { color: #5eead4; font-size: 22px; letter-spacing: 0.12em; font-weight: 700; }
+  .top .logo { display: flex; align-items: center; gap: 12px; font-size: 26px; font-weight: 700; }
+  .top .logo img { width: 48px; height: 48px; border-radius: 12px; }
+  h1 { margin-top: 36px; font-size: 64px; font-weight: 800; line-height: 1.15; }
+  h1 em { font-style: normal; color: #67e8f9; }
+  .grid {
+    margin-top: 48px; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; flex: 1;
+  }
+  .card {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 24px; padding: 28px 26px;
+    backdrop-filter: blur(8px);
+  }
+  .card .ico {
+    width: 56px; height: 56px; border-radius: 16px;
+    display: grid; place-items: center; font-size: 28px;
+    background: linear-gradient(135deg, rgba(45,212,191,0.25), rgba(99,102,241,0.25));
+    margin-bottom: 18px;
+  }
+  .card h3 { font-size: 30px; margin-bottom: 10px; }
+  .card p { font-size: 22px; line-height: 1.45; color: #cbd5e1; }
+  .bottom {
+    margin-top: 28px; border-radius: 24px; overflow: hidden; height: 280px;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .bottom img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+  .foot { margin-top: 24px; text-align: center; color: #94a3b8; font-size: 22px; }
+  .foot b { color: #f8fafc; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="tag">FEATURES</div>
+      <div class="logo"><img src="../../screenshots/icon.png" alt="" /> EnvBoard</div>
+    </div>
+    <h1>四大能力，解决<br/><em>日常 80% 配置痛点</em></h1>
+    <div class="grid">
+      <div class="card"><div class="ico">🔑</div><h3>表格管环境变量</h3><p>新增、编辑、删除、注释禁用，不用翻一堆 export。</p></div>
+      <div class="card"><div class="ico">🔒</div><h3>密钥默认脱敏</h3><p>API Key / Token 自动打码，截图分享更安心。</p></div>
+      <div class="card"><div class="ico">💾</div><h3>保存前自动备份</h3><p>写坏也能一键回滚，备份落在本地 ~/.envboard。</p></div>
+      <div class="card"><div class="ico">⚡</div><h3>保存并生效</h3><p>zsh -n 语法检查 + 抽样验证 + 一键复制 source。</p></div>
+    </div>
+    <div class="bottom"><img src="../../screenshots/01-overview.png" alt="" /></div>
+    <div class="foot">macOS 14+ · SwiftUI · <b>MIT 开源</b></div>
+  </div>
+</body>
+</html>

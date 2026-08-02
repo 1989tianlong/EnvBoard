@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; }
+  body {
+    font-family: "PingFang SC", "SF Pro Display", sans-serif;
+    background: radial-gradient(ellipse at 50% 30%, #1e3a5f 0%, #0b1220 55%, #020617 100%);
+    color: #fff;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    text-align: center; padding: 100px 72px;
+  }
+  .badge {
+    font-size: 36px; font-weight: 800; color: #fda4af;
+    background: rgba(244,63,94,0.18); border: 2px solid rgba(251,113,133,0.45);
+    padding: 16px 32px; border-radius: 999px; margin-bottom: 64px;
+  }
+  h1 { font-size: 96px; font-weight: 900; line-height: 1.15; letter-spacing: -0.02em; }
+  h1 .hi { color: #5eead4; }
+  .lines { margin-top: 72px; display: grid; gap: 28px; width: 100%; max-width: 880px; }
+  .line {
+    font-size: 40px; color: #e2e8f0; background: rgba(15,23,42,0.75);
+    border: 1px solid rgba(148,163,184,0.25); border-radius: 20px; padding: 28px 32px;
+  }
+  .line em { color: #fb7185; font-style: normal; font-weight: 800; }
+</style>
+</head>
+<body>
+  <div class="badge">痛点</div>
+  <h1>还在手改<br/><span class="hi">.zshrc</span>？</h1>
+  <div class="lines">
+    <div class="line"><em>PATH</em> 重复写了十遍</div>
+    <div class="line"><em>密钥</em> 和配置混在一起</div>
+    <div class="line">改坏了 <em>找不到备份</em></div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1080px; overflow: hidden; }
+  body {
+    font-family: "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+    background: #0a0a0b; color: white;
+    display: grid; grid-template-columns: 1fr 1fr;
+  }
+  .left, .right { padding: 56px 48px; display: flex; flex-direction: column; }
+  .left { background: #1c1917; }
+  .right { background: linear-gradient(160deg, #042f2e, #0f172a 70%); }
+  .label {
+    font-size: 22px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase;
+  }
+  .left .label { color: #fb7185; }
+  .right .label { color: #5eead4; }
+  h2 { margin-top: 24px; font-size: 44px; line-height: 1.2; font-weight: 900; }
+  ul { margin-top: 40px; list-style: none; display: grid; gap: 22px; }
+  li {
+    font-size: 28px; line-height: 1.35; color: #e7e5e4;
+    padding-left: 36px; position: relative;
+  }
+  .left li::before { content: "×"; position: absolute; left: 0; color: #fb7185; font-weight: 900; }
+  .right li::before { content: "✓"; position: absolute; left: 0; color: #5eead4; font-weight: 900; }
+  .foot {
+    margin-top: auto; font-size: 22px; color: #a8a29e;
+  }
+  .right .foot { color: #99f6e4; font-weight: 700; }
+</style>
+</head>
+<body>
+  <div class="left">
+    <div class="label">Before</div>
+    <h2>手动改 .zshrc<br/>的日常崩溃</h2>
+    <ul>
+      <li>PATH 写了十遍还是不对</li>
+      <li>密钥和配置混在一起</li>
+      <li>改坏了找不到备份</li>
+      <li>保存了却不知道有没有生效</li>
+    </ul>
+    <div class="foot">熟悉吗？</div>
+  </div>
+  <div class="right">
+    <div class="label">After · EnvBoard</div>
+    <h2>可视化管理<br/>安心改配置</h2>
+    <ul>
+      <li>表格编辑环境变量</li>
+      <li>敏感值默认脱敏</li>
+      <li>保存前自动备份</li>
+      <li>语法检查 + 生效引导</li>
+    </ul>
+    <div class="foot">github.com/1989tianlong/EnvBoard</div>
+  </div>
+</body>
+</html>
