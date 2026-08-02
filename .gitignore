@@ -20,6 +20,10 @@ Resources/AppIcon.iconset/
 .env
 .env.*
 
+# Promo outputs (generated videos/renders — do not publish binaries to GitHub)
+docs/promo/deliverables/
+docs/promo/video/
+
 # Editor
 .idea/
 .vscode/
